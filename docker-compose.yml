@@ -1,0 +1,12 @@
+version: "3.8"
+
+services:
+  ticket-reserve-web:
+    build: .
+    image: ticket-reserve-web:latest
+    container_name: ticket-reserve-web
+    ports:
+      - "8000:8000"
+    environment:
+      - PORT=8000
+    restart: unless-stopped

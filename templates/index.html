@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>票据自动赎回组合 · 备款试算（离线）</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">票</span>
+      <div>
+        <h1>同一标的 · 自动赎回组合备款试算</h1>
+        <p class="subtitle">录入观察日共用收盘价区间与各票敲出条款，精确求解待付总额的上下界及可达行情</p>
+      </div>
+    </div>
+    <span class="offline-badge" title="页面不加载任何外部资源，断网可用">● 离线可用</span>
+  </div>
+</header>
+
+<main class="container">
+  <form id="calcForm" novalidate>
+    <section class="card toolbar-card">
+      <div class="toolbar">
+        <button type="submit" class="btn btn-primary" id="solveBtn">
+          <span class="btn-label">计算备款上下界</span>
+        </button>
+        <button type="button" class="btn btn-ghost" id="resetSampleBtn">恢复内置样例</button>
+        <button type="button" class="btn btn-ghost" id="conflictDemoBtn">载入回执冲突演示</button>
+        <span class="toolbar-hint">所有价格、金额均按<b>整数分</b>录入与计算；最多 12 张票据、去重后最多 60 个观察日。</span>
+      </div>
+      <div id="formErrors" class="alert alert-error" hidden></div>
+    </section>
+
+    <section class="card">
+      <div class="section-head">
+        <div>
+          <h2>① 观察日与共用收盘价</h2>
+          <p class="section-desc">同一天所有票据共用一个收盘价。每格可填一个整数（固定价，如 <code>10000</code>）或闭区间（如 <code>9000~11000</code>，也支持 <code>9000-11000</code>、<code>[9000,11000]</code>、<code>9000至11000</code>）。</p>
+        </div>
+        <button type="button" class="btn btn-small" id="addDayBtn">＋ 添加观察日</button>
+      </div>
+      <div class="count-pill" id="dayCountPill">0 / 60 天</div>
+      <div id="dayList" class="day-grid"></div>
+    </section>
+
+    <section class="card">
+      <div class="section-head">
+        <div>
+          <h2>② 票据条款（至多 12 张）</h2>
+          <p class="section-desc">每张票填各观察日的<b>敲出价</b>与<b>敲出兑付额</b>，以及未敲出时的<b>到期日</b>与<b>到期兑付额</b>。已兑付的票据填写回执敲出日：该票不计入备款，但行情仍须满足其“首次敲出日即回执日”。</p>
+        </div>
+        <button type="button" class="btn btn-small" id="addNoteBtn">＋ 添加票据</button>
+      </div>
+      <div class="count-pill" id="noteCountPill">0 / 12 张</div>
+      <div id="noteList" class="note-list"></div>
+    </section>
+  </form>
+
+  <section id="result" class="result-section" aria-live="polite"></section>
+
+  <details class="card method-card">
+    <summary>算法与口径说明（精确求解，非模拟）</summary>
+    <div class="method-body">
+      <ul>
+        <li>敲出判定为 <b>收盘价 ≥ 敲出价</b>，以时间上第一个满足条件的观察日为兑付日；若全部观察日均未敲出，则按到期日兑付到期额。</li>
+        <li>每日收盘价是全组合唯一共享变量，取值为整数闭区间。把每张票的结果按“当日越过哪些敲出价”分组：同一天的敲出集合只能是按敲出价排序的若干阈值前缀，每组对应一个可精确写出的整数价格区间。</li>
+        <li>按观察日扫描，用 <code>2^未付票据数</code>（≤ 4096）的子集动态规划，分别求累计兑付额的最小值与最大值，并保存父指针复原一组真正达到该界的收盘价与逐单日期、金额。</li>
+        <li>回执票据的首次敲出条件被翻译成每日上下界（回执日 <code>x ≥ 敲出价</code>；此前每日 <code>x ≤ 敲出价 − 1</code>），与录入区间取交；任一日区间为空即判定<b>无相容行情</b>，此时只报告冲突，不给出备款界。</li>
+        <li>全部运算为整数分运算，无浮点误差；上下界是全局精确最优，且给出的行情向量均能复现所报总额。</li>
+      </ul>
+    </div>
+  </details>
+
+  <footer class="footer">
+    <span>票据自动赎回组合备款试算 · Flask 离线网页 · 数据仅保存在本浏览器与本次请求中</span>
+  </footer>
+</main>
+
+<script type="application/json" id="sample-data">{{ sample | tojson }}</script>
+<script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</body>
+</html>
